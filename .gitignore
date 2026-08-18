@@ -1,0 +1,7 @@
+__pycache__/
+*.pyc
+.env
+data/cache/
+data/checkpoint.json
+data/reports/
+.DS_Store
