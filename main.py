@@ -7,11 +7,15 @@ Usage:
     python main.py --reset      # clear today's checkpoint and start fresh
 """
 import argparse
+import sys
 
 from src import checkpoint, pipeline
 
 
 def main():
+    # Report text contains non-ASCII characters; avoid mojibake on Windows consoles.
+    if hasattr(sys.stdout, "reconfigure"):
+        sys.stdout.reconfigure(encoding="utf-8")
     parser = argparse.ArgumentParser(description="YouTube AI Content Orchestration Platform (basic edition)")
     parser.add_argument("--reset", action="store_true", help="Discard today's checkpoint and re-run every stage")
     args = parser.parse_args()

@@ -56,12 +56,37 @@ def _heuristic_ideas(video_titles, article_titles):
 @retry(max_attempts=2, base_delay=2.0, exceptions=(Exception,))
 def _call_gemini(prompt: str) -> str:
     # Imported lazily so the SDK is only required when a Gemini key is set.
-    from google.generativeai import GenerativeModel, configure
+    from google import genai
+    from google.genai import types
 
-    configure(api_key=config.GEMINI_API_KEY)
-    model = GenerativeModel("gemini-1.5-flash")
-    response = model.generate_content(prompt)
+    client = genai.Client(api_key=config.GEMINI_API_KEY)
+    response = client.models.generate_content(
+        model=config.GEMINI_MODEL,
+        contents=prompt,
+        config=types.GenerateContentConfig(response_mime_type="application/json", temperature=0.4),
+    )
     return response.text
+
+
+def parse_ideas(raw: str):
+    """Parses and validates the model's JSON; raises ValueError on bad output."""
+    cleaned = raw.strip().removeprefix("```json").removeprefix("```").removesuffix("```").strip()
+    data = json.loads(cleaned)
+    if isinstance(data, dict):  # tolerate {"ideas": [...]} wrappers
+        data = data.get("ideas", data.get("content_ideas"))
+    if not isinstance(data, list) or not data:
+        raise ValueError("expected a non-empty JSON array of ideas")
+    ideas = []
+    for i, item in enumerate(data, start=1):
+        if not isinstance(item, dict) or not item.get("idea"):
+            raise ValueError(f"idea #{i} is missing the 'idea' field")
+        rank = item.get("rank", i)
+        ideas.append({
+            "idea": str(item["idea"]),
+            "reason": str(item.get("reason", "")),
+            "rank": int(rank) if str(rank).isdigit() else i,
+        })
+    return sorted(ideas, key=lambda x: x["rank"])
 
 
 def generate_content_ideas(video_titles, article_titles):
@@ -74,10 +99,8 @@ def generate_content_ideas(video_titles, article_titles):
         articles="\n".join(f"- {t}" for t in article_titles) or "(none)",
     )
     try:
-        raw = _call_gemini(prompt)
-        cleaned = raw.strip().removeprefix("```json").removeprefix("```").removesuffix("```").strip()
-        ideas = json.loads(cleaned)
-        return ideas, "gemini"
+        ideas = parse_ideas(_call_gemini(prompt))
+        return ideas, f"gemini:{config.GEMINI_MODEL}"
     except Exception as exc:
         print(f"[ai_agent] Gemini call failed ({exc}), falling back to heuristic.")
         return _heuristic_ideas(video_titles, article_titles), "heuristic-fallback"

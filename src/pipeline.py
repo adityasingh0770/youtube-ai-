@@ -75,8 +75,28 @@ def stage_report(youtube_data, news_data, processed, analysis):
     report_path = os.path.join(config.REPORTS_DIR, f"report-{date.today().isoformat()}.json")
     with open(report_path, "w", encoding="utf-8") as f:
         json.dump(report, f, indent=2)
+    with open(report_path.replace(".json", ".md"), "w", encoding="utf-8") as f:
+        f.write(render_markdown(report))
 
     return report, report_path
+
+
+def render_markdown(report) -> str:
+    """Human-readable version of the daily report (also used as the CI job summary)."""
+    lines = [
+        f"# Content ideas — {report['generated_at'][:10]}",
+        "",
+        f"Analyzed **{report['videos_analyzed']}** competitor videos from "
+        f"{report['competitor_channels_tracked']} channels and **{report['articles_analyzed']}** "
+        f"news articles across {report['finance_topics_tracked']} finance topics "
+        f"(ideas by `{report['ai_source']}`).",
+        "",
+        "| Rank | Idea | Why now |",
+        "|---|---|---|",
+    ]
+    for idea in sorted(report["content_ideas"], key=lambda i: i.get("rank", 99)):
+        lines.append(f"| {idea.get('rank', '?')} | {idea['idea']} | {idea.get('reason', '')} |")
+    return "\n".join(lines) + "\n"
 
 
 def run_pipeline():
