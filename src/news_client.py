@@ -58,7 +58,8 @@ def get_finance_topic_articles(topics=None):
     topics = topics or config.FINANCE_TOPICS
     results = {}
     for topic in topics:
-        cache_key = f"newsapi:topic:{topic}"
+        source = "live" if config.NEWS_API_KEY else "sample"
+        cache_key = f"newsapi:{source}:topic:{topic}"
         articles, was_cached = cache.cached_call(cache_key, lambda t=topic: _fetch_topic_articles(t))
         results[topic] = articles
         print(f"[newsapi] '{topic}': {len(articles)} articles ({'cache hit' if was_cached else 'fetched'})")

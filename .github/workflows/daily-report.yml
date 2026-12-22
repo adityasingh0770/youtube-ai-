@@ -1,0 +1,36 @@
+name: Daily content report
+
+# Runs the pipeline every day at 06:00 UTC (and on demand). Add these repository
+# secrets for live data: YOUTUBE_API_KEY, NEWS_API_KEY, GEMINI_API_KEY. Without
+# them the run still succeeds using bundled sample data + the heuristic agent.
+on:
+  schedule:
+    - cron: "0 6 * * *"
+  workflow_dispatch:
+
+jobs:
+  report:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+      - run: pip install -r requirements.txt
+      - name: Run pipeline
+        env:
+          YOUTUBE_API_KEY: ${{ secrets.YOUTUBE_API_KEY }}
+          NEWS_API_KEY: ${{ secrets.NEWS_API_KEY }}
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          GEMINI_MODEL: ${{ vars.GEMINI_MODEL || 'gemini-flash-latest' }}
+          COMPETITOR_CHANNEL_IDS: ${{ vars.COMPETITOR_CHANNEL_IDS }}
+          FINANCE_TOPICS: ${{ vars.FINANCE_TOPICS }}
+        run: python main.py
+      - name: Publish summary
+        run: cat data/reports/report-*.md >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: content-report-${{ github.run_id }}
+          path: data/reports/
+          retention-days: 30

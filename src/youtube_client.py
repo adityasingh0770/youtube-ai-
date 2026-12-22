@@ -51,7 +51,8 @@ def get_competitor_uploads(channel_ids=None):
     channel_ids = channel_ids or config.COMPETITOR_CHANNEL_IDS
     results = {}
     for channel_id in channel_ids:
-        cache_key = f"youtube:uploads:{channel_id}"
+        source = "live" if config.YOUTUBE_API_KEY else "sample"
+        cache_key = f"youtube:{source}:uploads:{channel_id}"
         videos, was_cached = cache.cached_call(cache_key, lambda cid=channel_id: _fetch_channel_uploads(cid))
         results[channel_id] = videos
         print(f"[youtube] {channel_id}: {len(videos)} videos ({'cache hit' if was_cached else 'fetched'})")
